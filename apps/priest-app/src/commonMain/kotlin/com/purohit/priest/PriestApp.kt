@@ -22,6 +22,7 @@ import com.purohit.contracts.i18n.StringContract
 import com.purohit.contracts.resilience.JitteredBackoff
 import com.purohit.priest.location.DutyServiceController
 import com.purohit.priest.network.PurohitApiClient
+import com.purohit.priest.network.BookingDetailPayload
 import com.purohit.priest.ui.auth.PriestRegistrationScreen
 import com.purohit.priest.ui.chat.PriestChatScreen
 import com.purohit.priest.ui.dispatch.RapidoIncomingAlertModal
@@ -80,6 +81,7 @@ fun PriestAppRoot() {
     var activeBookingType by remember { mutableStateOf("") }
     var activeRequestExpiresAt by remember { mutableStateOf<String?>(null) }
     var activeScheduledAt by remember { mutableStateOf<String?>(null) }
+    var upcomingBookings by remember { mutableStateOf<List<BookingDetailPayload>>(emptyList()) }
     var eventConfig by remember { mutableStateOf<com.purohit.contracts.event.EventConfig?>(null) }
 
     var hasSimulatedIncomingAlert by remember { mutableStateOf(false) }
@@ -93,6 +95,8 @@ fun PriestAppRoot() {
     var appearance by remember { mutableStateOf(appearanceFromStoredValue(readAppearance())) }
     var showLogoutModal by remember { mutableStateOf(false) }
     var isNetworkError by remember { mutableStateOf(false) }
+    // True while a saved session is being restored: show a spinner, not the login form.
+    var restoringSession by remember { mutableStateOf(PurohitApiClient.authToken.isNotBlank()) }
     var networkErrorMessage by remember { mutableStateOf("") }
     var sessionRetryTick by remember { mutableStateOf(0) }
 
@@ -151,6 +155,7 @@ fun PriestAppRoot() {
             kotlinx.coroutines.delay(waitMs)
             waitMs = (waitMs * 2).coerceAtMost(30_000L)
         }
+        restoringSession = false
     }
 
     // Event config: on login and every 10 minutes (no config push on iOS yet) (the server enforces every flag regardless).
@@ -212,6 +217,7 @@ fun PriestAppRoot() {
                     // 2. Check if an ongoing accepted/in-transit ritual is active to resume
                     val actRes = PurohitApiClient.fetchPriestBookings(priestId, "ACTIVE")
                     actRes.onSuccess { bookings ->
+                        upcomingBookings = bookings.filter { it.status == "ACCEPTED" && !isDueSoon(it.scheduled_at) }
                         // An accepted ritual scheduled more than an hour out is not active yet:
                         // keep polling for new requests (matches the backend busy check).
                         val ongoing = bookings.firstOrNull {
@@ -313,12 +319,13 @@ fun PriestAppRoot() {
                             PriestNoInternetScreen(
                                 strings = strings,
                                 // Retry restores the session; it must not drop to the login screen.
-                                onRetry = { if (PurohitApiClient.authToken.isNotBlank() && !isRegistered) sessionRetryTick++ else isNetworkError = false },
-                                serverUrl = PurohitApiClient.baseUrl
+                                onRetry = { if (PurohitApiClient.authToken.isNotBlank() && !isRegistered) sessionRetryTick++ else isNetworkError = false }
                             )
                         } else {
                             when (currentScreen) {
-                                PriestScreen.REGISTRATION -> PriestRegistrationScreen(
+                                PriestScreen.REGISTRATION -> if (restoringSession) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator()
+                                } else PriestRegistrationScreen(
                                     strings = strings,
                                     onRegistrationSuccess = { name, _, id ->
                                         priestName = name
@@ -345,7 +352,8 @@ fun PriestAppRoot() {
                                 onOpenChat = { currentScreen = PriestScreen.CHAT },
                                 onOpenChecklist = { showChecklistModal = true },
                                 onBookingCompleted = { hasActiveBooking = false; activeBookingId = "" },
-                                requiresCodeToStart = activeBookingType.startsWith("EVENT")
+                                requiresCodeToStart = activeBookingType.startsWith("EVENT"),
+                                upcoming = upcomingBookings
                             )
                             PriestScreen.PUSHKARALU -> com.purohit.priest.ui.pushkaralu.PriestEventScreen(eventConfig, currentLanguage, strings.event, hasActiveBooking)
                             PriestScreen.SCHEDULE_WORKBENCH -> PriestScheduleScreen(

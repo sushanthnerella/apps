@@ -143,7 +143,8 @@ fun RapidoNearbyPriestsScreen(
     // Poll for Priest Acceptance
     LaunchedEffect(isAwaitingPriestAcceptance, activeBookingId) {
         if (isAwaitingPriestAcceptance && activeBookingId.isNotBlank()) {
-            val backoff = JitteredBackoff(baseDelayMs = 5000L, maxDelayMs = 30000L)
+            // Cap at 10 s so one slow response never leaves the devotee waiting half a minute.
+            val backoff = JitteredBackoff(baseDelayMs = 4000L, maxDelayMs = 10000L)
             while (isAwaitingPriestAcceptance) {
                 backoff.awaitNext()
 

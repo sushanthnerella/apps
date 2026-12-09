@@ -124,7 +124,7 @@ fun PriestEventScreen(event: EventConfig?, language: AppLanguage, strings: Event
                             val text = prices[r.id].orEmpty()
                             OutlinedTextField(
                                 value = text, onValueChange = { prices[r.id] = it.filter { c -> c.isDigit() || c == '.' }.take(9) },
-                                label = { Text("${r.displayName(language)} · ${r.durationMinutes} min") },
+                                label = { Text("${r.displayName(language)} · ${r.durationMinutes} ${when (language) { com.purohit.contracts.i18n.AppLanguage.TELUGU -> "నిమి."; com.purohit.contracts.i18n.AppLanguage.HINDI -> "मि."; else -> "min" }}") },
                                 placeholder = { Text(strings.priceInRupees) }, prefix = { Text("₹") },
                                 isError = text.isNotBlank() && rupeesToPaise(text) == null,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth()

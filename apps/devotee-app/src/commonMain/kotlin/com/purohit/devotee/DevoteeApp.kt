@@ -144,7 +144,13 @@ fun DevoteeAppRoot() {
         if (isAuthenticated) {
             val userId = PurohitApiClient.currentProfile?.id ?: ""
             if (userId.isNotBlank()) {
-                val res = PurohitApiClient.fetchDevoteeBookings(userId)
+                // A slow first response must not raise an error: retry a few times before telling the user.
+                var res = PurohitApiClient.fetchDevoteeBookings(userId)
+                for (attempt in 1..3) {
+                    if (res.isSuccess) break
+                    kotlinx.coroutines.delay(2000L * attempt)
+                    res = PurohitApiClient.fetchDevoteeBookings(userId)
+                }
                 res.onSuccess { bookings ->
                     val ongoing = bookings.firstOrNull {
                         it.status in listOf("REQUESTED", "ACCEPTED", "IN_TRANSIT", "ARRIVED", "POOJA_STARTED", "IN_PROGRESS")
@@ -171,7 +177,11 @@ fun DevoteeAppRoot() {
                             vehicle_type = ""
                         )
                     }
-                }.onFailure { restorationError = "Could not load your bookings. Please check your connection and sign in again." }
+                }.onFailure { restorationError = when (currentLanguage) {
+                    AppLanguage.TELUGU -> "మీ బుకింగ్‌లను లోడ్ చేయలేకపోయాము. కనెక్షన్ తనిఖీ చేసి, బుకింగ్‌ల ట్యాబ్ మళ్లీ తెరవండి."
+                    AppLanguage.HINDI -> "आपकी बुकिंग लोड नहीं हो सकीं। कनेक्शन जाँचें और बुकिंग टैब फिर खोलें।"
+                    else -> "Could not load your bookings. Check your connection and open the Bookings tab again."
+                } }
             }
         }
     }

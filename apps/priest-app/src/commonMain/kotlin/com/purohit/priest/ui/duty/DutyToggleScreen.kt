@@ -42,14 +42,16 @@ fun DutyToggleScreen(
     onOpenChat: () -> Unit = {},
     onOpenChecklist: () -> Unit = {},
     onBookingCompleted: () -> Unit = {},
-    requiresCodeToStart: Boolean = false
+    requiresCodeToStart: Boolean = false,
+    upcoming: List<com.purohit.priest.network.BookingDetailPayload> = emptyList()
 ) {
     var isOnline by remember { mutableStateOf(false) }
     var locationConfirmed by remember { mutableStateOf(false) }
     var dutyLoaded by remember { mutableStateOf(false) }
     var dutyBusy by remember { mutableStateOf(false) }
     var dutyError by remember { mutableStateOf<String?>(null) }
-    var dutyNotice by remember { mutableStateOf<String?>(null) }
+    // Keyed on language so a notice written in the old language is cleared when it changes.
+    var dutyNotice by remember(currentLanguage) { mutableStateOf<String?>(null) }
     var bookingStatus by remember(initialBookingStatus) { mutableStateOf(if (initialBookingStatus.isNotEmpty()) initialBookingStatus else "IN_TRANSIT") } // IN_TRANSIT, ARRIVED, POOJA_STARTED, COMPLETED
     var showOtpDialog by remember { mutableStateOf(false) }
     var enteredOtp by remember { mutableStateOf("") }
@@ -199,6 +201,22 @@ fun DutyToggleScreen(
         }
         Spacer(modifier = Modifier.height(14.dp))
 
+        // Accepted rituals that start later; they become the active booking an hour before.
+        if (upcoming.isNotEmpty()) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Upcoming bookings", "రాబోయే బుకింగ్‌లు", "आगामी बुकिंग"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    upcoming.forEach { b ->
+                        Column {
+                            Text(b.pooja_title, fontWeight = FontWeight.SemiBold)
+                            Text(listOf(b.scheduled_date, b.slot_time, b.devotee_name).filter { it.isNotBlank() && it != "Today" }.joinToString(" • "), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+
         // IF ACTIVE BOOKING ASSIGNED TO THIS PRIEST
         if (hasActiveBooking) {
             Card(
@@ -228,6 +246,7 @@ fun DutyToggleScreen(
                                     "ARRIVED" -> strings.common.bookingArrived
                                     "POOJA_STARTED" -> strings.common.bookingInProgress
                                     "COMPLETED" -> strings.common.bookingCompleted
+                                    "ACCEPTED" -> strings.common.bookingAccepted
                                     else -> bookingStatus
                                 },
                                 color = Color.White,
@@ -278,7 +297,8 @@ fun DutyToggleScreen(
                                 fontWeight = FontWeight.Medium
                             )
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(
+                            // A ghat ritual's "address" is the ghat name; the hint only fits home visits.
+                            if (!requiresCodeToStart) Text(
                                 text = tr("Use the address provided in the booking.", "బుకింగ్‌లో ఇచ్చిన చిరునామాను ఉపయోగించండి.", "बुकिंग में दिया गया पता उपयोग करें।"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF15803D)

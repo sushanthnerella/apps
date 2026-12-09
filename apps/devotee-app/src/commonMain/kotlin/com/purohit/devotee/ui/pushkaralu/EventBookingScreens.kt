@@ -180,7 +180,7 @@ fun EventRequestScreen(
                             RadioButton(selected = s.id == serviceId, onClick = null)
                             Column(Modifier.weight(1f)) {
                                 Text(s.displayName(language), fontWeight = FontWeight.SemiBold)
-                                Text("${s.durationMinutes} min", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${s.durationMinutes} ${when (language) { com.purohit.contracts.i18n.AppLanguage.TELUGU -> "నిమి."; com.purohit.contracts.i18n.AppLanguage.HINDI -> "मि."; else -> "min" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(formatMinorToRupees(s.priceMinor), fontWeight = FontWeight.Bold)
                         }
