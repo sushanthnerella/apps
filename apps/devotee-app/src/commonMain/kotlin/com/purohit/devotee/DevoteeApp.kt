@@ -103,6 +103,9 @@ fun DevoteeAppRoot() {
     var selectedGhat by remember { mutableStateOf<Ghat?>(null) }
     var selectedGhatPriest by remember { mutableStateOf<GhatPriest?>(null) }
     var eventBooking by remember { mutableStateOf<EventBookingResponse?>(null) }
+    // Ghat and priest names for a ghat booking reopened from Bookings (no ghat was picked this session).
+    var resumedGhatName by remember { mutableStateOf("") }
+    var resumedPriestName by remember { mutableStateOf("") }
     var chatReturnScreen by remember { mutableStateOf(DevoteeScreen.LIVE_TRACKING) }
     val inEventFlow = currentScreen in setOf(DevoteeScreen.PUSHKARALU, DevoteeScreen.PUSHKARALU_PRIESTS, DevoteeScreen.PUSHKARALU_REQUEST, DevoteeScreen.PUSHKARALU_BOOKING)
 
@@ -305,7 +308,7 @@ fun DevoteeAppRoot() {
                                     onBooked = { eventBooking = it; currentScreen = DevoteeScreen.PUSHKARALU_BOOKING })
                             }
                             DevoteeScreen.PUSHKARALU_BOOKING -> eventBooking?.let { b ->
-                                EventBookingScreen(b, selectedGhat?.displayName(currentLanguage).orEmpty(), selectedGhatPriest?.fullName.orEmpty(), strings.event,
+                                EventBookingScreen(b, selectedGhat?.displayName(currentLanguage) ?: resumedGhatName, selectedGhatPriest?.fullName ?: resumedPriestName, strings.event,
                                     onChat = { roomId ->
                                         activeChatRoomId = roomId
                                         activePriest = NearbyPriestItem(id = "", full_name = selectedGhatPriest?.fullName.orEmpty(), phone = "", sampradaya = "", veda_shakha = "",
@@ -345,8 +348,19 @@ fun DevoteeAppRoot() {
                                     )
                                     if (booking.booking_type.startsWith("EVENT_")) {
                                         // Ghat bookings resume on their own step view; the booking code is the completion OTP.
+                                        selectedGhat = null
+                                        selectedGhatPriest = null
+                                        resumedGhatName = booking.event_address
+                                        resumedPriestName = booking.priest_name
                                         eventBooking = EventBookingResponse(bookingId = booking.id, status = booking.status, bookingCode = booking.completion_otp,
                                             totalAmountMinor = (booking.total_amount * 100).toLong(), requestExpiresAt = "", chatRoomId = booking.chat_room_id)
+                                        // The bookings list leaves the code out; the owner-only endpoint returns it.
+                                        if (booking.completion_otp.isBlank()) coroutineScope.launch {
+                                            PurohitApiClient.fetchBookingOtp(booking.id).onSuccess { o ->
+                                                if (eventBooking?.bookingId == booking.id && o.completion_otp.isNotBlank())
+                                                    eventBooking = eventBooking?.copy(bookingCode = o.completion_otp)
+                                            }
+                                        }
                                         currentScreen = DevoteeScreen.PUSHKARALU_BOOKING
                                     } else currentScreen = DevoteeScreen.LIVE_TRACKING
                                 }

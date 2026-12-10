@@ -246,7 +246,7 @@ fun DutyToggleScreen(
                                     "ARRIVED" -> strings.common.bookingArrived
                                     "POOJA_STARTED" -> strings.common.bookingInProgress
                                     "COMPLETED" -> strings.common.bookingCompleted
-                                    "ACCEPTED" -> strings.common.bookingAccepted
+                                    "ACCEPTED" -> tr("Accepted", "అంగీకరించారు", "स्वीकृत")
                                     else -> bookingStatus
                                 },
                                 color = Color.White,
